@@ -7,7 +7,8 @@ import SwiftUI
 
 public struct GSTextView: View {
 
-  private enum Layout {
+  // Internal for the layout tests.
+  enum Layout {
     static let editorVerticalInset: CGFloat = 8
     static let accessibilityContainerPadding: CGFloat = 4
     static let horizontalTextPadding: CGFloat = 11
@@ -20,14 +21,17 @@ public struct GSTextView: View {
     static let collapsedLabelYOffset: CGFloat = 11
     static let editingPlaceholderXOffset: CGFloat = 17
     static let editingPlaceholderYOffset: CGFloat = 23
-    // The text view inside TextEditor insets its text 8 points above and
-    // below on iOS (UITextView) and not at all on macOS (NSTextView). The
-    // offsets above assume the iOS inset, so macOS adds it to put the caret
-    // on the editing placeholder instead of above it.
+    // Room above the editor for the label while it floats.
+    static let floatingLabelTopInset: CGFloat = 8
+    // The text view inside TextEditor insets its text 8 points from the top
+    // on iOS (UITextView) and not at all on macOS (NSTextView). The offsets
+    // above assume the iOS inset, so macOS moves the text down by it to put
+    // the caret on the editing placeholder instead of above it, and takes it
+    // back from the bottom padding so the editor keeps the same room for text.
 #if os(macOS)
-    static let platformTextVerticalInset: CGFloat = 8
+    static let platformTextTopInset: CGFloat = 8
 #else
-    static let platformTextVerticalInset: CGFloat = 0
+    static let platformTextTopInset: CGFloat = 0
 #endif
   }
 
@@ -121,10 +125,9 @@ public struct GSTextView: View {
       }
 
       TextEditor(text: $text)
-        .padding(EdgeInsets(top: textTopPadding + Layout.platformTextVerticalInset,
+        .padding(EdgeInsets(top: textTopPadding + Layout.platformTextTopInset,
                             leading: Layout.horizontalTextPadding,
-                            bottom: (dynamicTypeSize.isAccessibilitySize ? 0 : Layout.textBottomPadding)
-                              + Layout.platformTextVerticalInset,
+                            bottom: textBottomPadding,
                             trailing: Layout.horizontalTextPadding))
         .frame(minHeight: minHeight)
         .scrollContentBackground(.hidden)
@@ -149,13 +152,18 @@ public struct GSTextView: View {
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
-    .padding(.top, isPlaceholderFloating && !dynamicTypeSize.isAccessibilitySize ? 8 : 0)
+    .padding(.top, isPlaceholderFloating && !dynamicTypeSize.isAccessibilitySize ? Layout.floatingLabelTopInset : 0)
     .frame(minHeight: minHeight)
   }
 
   private var textTopPadding: CGFloat {
     if dynamicTypeSize.isAccessibilitySize { return 0 }
     return isPlaceholderFloating ? Layout.floatingTextTopPadding : Layout.collapsedTextTopPadding
+  }
+
+  private var textBottomPadding: CGFloat {
+    if dynamicTypeSize.isAccessibilitySize { return 0 }
+    return max(0, Layout.textBottomPadding - Layout.platformTextTopInset)
   }
 
   private var placeholderView: some View {
