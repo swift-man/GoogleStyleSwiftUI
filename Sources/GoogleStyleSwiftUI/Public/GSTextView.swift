@@ -20,6 +20,15 @@ public struct GSTextView: View {
     static let collapsedLabelYOffset: CGFloat = 11
     static let editingPlaceholderXOffset: CGFloat = 17
     static let editingPlaceholderYOffset: CGFloat = 23
+    // The text view inside TextEditor insets its text 8 points above and
+    // below on iOS (UITextView) and not at all on macOS (NSTextView). The
+    // offsets above assume the iOS inset, so macOS adds it to put the caret
+    // on the editing placeholder instead of above it.
+#if os(macOS)
+    static let platformTextVerticalInset: CGFloat = 8
+#else
+    static let platformTextVerticalInset: CGFloat = 0
+#endif
   }
 
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -112,9 +121,10 @@ public struct GSTextView: View {
       }
 
       TextEditor(text: $text)
-        .padding(EdgeInsets(top: textTopPadding,
+        .padding(EdgeInsets(top: textTopPadding + Layout.platformTextVerticalInset,
                             leading: Layout.horizontalTextPadding,
-                            bottom: dynamicTypeSize.isAccessibilitySize ? 0 : Layout.textBottomPadding,
+                            bottom: (dynamicTypeSize.isAccessibilitySize ? 0 : Layout.textBottomPadding)
+                              + Layout.platformTextVerticalInset,
                             trailing: Layout.horizontalTextPadding))
         .frame(minHeight: minHeight)
         .scrollContentBackground(.hidden)
