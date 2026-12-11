@@ -9,8 +9,7 @@ final class GSTextViewMacLayoutTests: XCTestCase {
   // The editing placeholder stands where the first typed line will be, so the
   // caret appears on it instead of above it.
   func testFirstLineStartsWhereTheEditingPlaceholderIs() async throws {
-    let (host, window, textView) = try await focusedEditor(minHeight: 120, height: 220)
-    defer { window.orderOut(nil) }
+    let (host, textView) = try await focusedEditor(minHeight: 120, height: 220)
     let layoutManager = try XCTUnwrap(textView.layoutManager)
 
     // The empty first line, in the host's top-left coordinates.
@@ -26,8 +25,7 @@ final class GSTextViewMacLayoutTests: XCTestCase {
   // The smallest editor the API allows, at its own height, still shows a line.
   func testMinimumHeightEditorHasRoomForOneLine() async throws {
     let height = 45 + GSTextView.Layout.floatingLabelTopInset + FocusedEditor.padding * 2
-    let (_, window, textView) = try await focusedEditor(minHeight: 45, height: height)
-    defer { window.orderOut(nil) }
+    let (_, textView) = try await focusedEditor(minHeight: 45, height: height)
     let layoutManager = try XCTUnwrap(textView.layoutManager)
     let visibleHeight = try XCTUnwrap(textView.enclosingScrollView).contentView.bounds.height
 
@@ -36,13 +34,16 @@ final class GSTextViewMacLayoutTests: XCTestCase {
 
   private func focusedEditor(
     minHeight: CGFloat, height: CGFloat
-  ) async throws -> (NSHostingView<some View>, NSWindow, NSTextView) {
+  ) async throws -> (NSHostingView<some View>, NSTextView) {
     let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 360, height: height),
                           styleMask: [.titled], backing: .buffered, defer: false)
     let host = NSHostingView(rootView: FocusedEditor(minHeight: minHeight).frame(height: height))
     host.frame = window.contentRect(forFrameRect: window.frame)
     window.contentView = host
     window.makeKeyAndOrderFront(nil)
+    // Closes the window even when a later step throws, so it can't keep
+    // focus away from the next test.
+    addTeardownBlock { @MainActor in window.orderOut(nil) }
 
     // Needs a window server session to take focus.
     let ready = NSPredicate { _, _ in
@@ -52,8 +53,20 @@ final class GSTextViewMacLayoutTests: XCTestCase {
     await fulfillment(of: [XCTNSPredicateExpectation(predicate: ready, object: nil)], timeout: 5)
     let textView = try XCTUnwrap(findTextView(in: host))
     let layoutManager = try XCTUnwrap(textView.layoutManager)
-    layoutManager.ensureLayout(for: try XCTUnwrap(textView.textContainer))
-    return (host, window, textView)
+    let textContainer = try XCTUnwrap(textView.textContainer)
+
+    // Taking focus floats the label, which moves the editor down with an
+    // animation. Measure only once the text view has stopped moving.
+    var lastOrigin: CGFloat?
+    let settled = NSPredicate { _, _ in
+      host.layoutSubtreeIfNeeded()
+      layoutManager.ensureLayout(for: textContainer)
+      let origin = host.convert(textView.bounds.origin, from: textView).y
+      defer { lastOrigin = origin }
+      return lastOrigin == origin
+    }
+    await fulfillment(of: [XCTNSPredicateExpectation(predicate: settled, object: nil)], timeout: 5)
+    return (host, textView)
   }
 
   private func findTextView(in view: NSView) -> NSTextView? {
