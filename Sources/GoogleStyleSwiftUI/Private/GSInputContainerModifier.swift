@@ -5,10 +5,8 @@ struct GSInputContainerModifier: ViewModifier {
     static let cornerRadius: CGFloat = 12
   }
 
-  static let defaultVerticalPadding: CGFloat = GSInputContainerMetrics.verticalPadding
-
   let background: Color?
-  var verticalPadding: CGFloat = defaultVerticalPadding
+  var verticalPadding: CGFloat = GSInputContainerMetrics.verticalPadding
 
   @ViewBuilder
   func body(content: Content) -> some View {

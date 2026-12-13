@@ -12,8 +12,9 @@ final class GSTextViewMacLayoutTests: XCTestCase {
     let (host, textView) = try await focusedEditor(minHeight: 120, height: 220)
     let layoutManager = try XCTUnwrap(textView.layoutManager)
 
-    // The empty first line, in the host's top-left coordinates.
-    let lineTop = textView.textContainerOrigin.y + layoutManager.extraLineFragmentRect.minY
+    // The first line, in the host's top-left coordinates.
+    let firstLine = layoutManager.lineFragmentRect(forGlyphAt: 0, effectiveRange: nil)
+    let lineTop = textView.textContainerOrigin.y + firstLine.minY
     let caretTop = host.convert(NSPoint(x: 0, y: lineTop), from: textView).y
     let flippedCaretTop = host.isFlipped ? caretTop : host.bounds.height - caretTop
 
@@ -29,7 +30,8 @@ final class GSTextViewMacLayoutTests: XCTestCase {
     let layoutManager = try XCTUnwrap(textView.layoutManager)
     let visibleHeight = try XCTUnwrap(textView.enclosingScrollView).contentView.bounds.height
 
-    XCTAssertGreaterThanOrEqual(visibleHeight + 0.5, layoutManager.extraLineFragmentRect.height)
+    let firstLine = layoutManager.lineFragmentRect(forGlyphAt: 0, effectiveRange: nil)
+    XCTAssertGreaterThanOrEqual(visibleHeight + 0.5, firstLine.height)
   }
 
   private func focusedEditor(
@@ -53,19 +55,7 @@ final class GSTextViewMacLayoutTests: XCTestCase {
     await fulfillment(of: [XCTNSPredicateExpectation(predicate: ready, object: nil)], timeout: 5)
     let textView = try XCTUnwrap(findTextView(in: host))
     let layoutManager = try XCTUnwrap(textView.layoutManager)
-    let textContainer = try XCTUnwrap(textView.textContainer)
-
-    // Taking focus floats the label, which moves the editor down with an
-    // animation. Measure only once the text view has stopped moving.
-    var lastOrigin: CGFloat?
-    let settled = NSPredicate { _, _ in
-      host.layoutSubtreeIfNeeded()
-      layoutManager.ensureLayout(for: textContainer)
-      let origin = host.convert(textView.bounds.origin, from: textView).y
-      defer { lastOrigin = origin }
-      return lastOrigin == origin
-    }
-    await fulfillment(of: [XCTNSPredicateExpectation(predicate: settled, object: nil)], timeout: 5)
+    layoutManager.ensureLayout(for: try XCTUnwrap(textView.textContainer))
     return (host, textView)
   }
 
@@ -87,7 +77,10 @@ private struct FocusedEditor: View {
 
   let minHeight: CGFloat
   @FocusState private var isFocused: Bool
-  @State private var text = ""
+  // Starts with text so the label floats from the first layout. An empty
+  // editor floats it only after taking focus, with an animation that moves
+  // the editor while the test measures it.
+  @State private var text = "A"
   @State private var errorMessage = ""
 
   var body: some View {
