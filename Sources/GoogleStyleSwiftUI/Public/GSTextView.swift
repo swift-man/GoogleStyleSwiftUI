@@ -107,7 +107,7 @@ public struct GSTextView: View {
       }
     }
     .modifier(GSInputContainerModifier(background: containerBackground,
-                                      verticalPadding: dynamicTypeSize.isAccessibilitySize ? Layout.accessibilityContainerPadding : GSInputContainerModifier.defaultVerticalPadding))
+                                      verticalPadding: dynamicTypeSize.isAccessibilitySize ? Layout.accessibilityContainerPadding : GSInputContainerMetrics.verticalPadding))
   }
 
   private var editor: some View {
