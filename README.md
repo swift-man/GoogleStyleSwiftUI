@@ -17,7 +17,7 @@
 * [x] Refactor - SecureField
 * [ ] Fix - padding()
 * [ ] Picker
-* [ ] DatePicker
+* [x] DatePicker
 * [ ] DatePicker - Lunar Segment
 * [ ] Configure Style Appearance - Color, Font
 * [x] Swift Package Manager
@@ -40,6 +40,41 @@ dependencies: [
 ```
 
 Add `GoogleStyleSwiftUI` to your target dependencies.
+
+## DatePicker
+`GSDatePicker`는 날짜만 선택합니다. `in:`을 생략하면 날짜 범위를 제한하지 않습니다.
+오류 메시지가 있으면 설명 대신 표시합니다. `Date?`를 사용하면 미선택 상태에서 라벨만 표시됩니다.
+초기 날짜가 필요한 경우 `Date` 바인딩도 사용할 수 있습니다.
+선택한 날짜는 양 끝을 포함한 `in:` 범위 안에 있어야 합니다. 범위를 변경할 때 기존 날짜가
+새 범위를 벗어나면 같은 시점에 유효한 날짜로 변경하거나, `Date?`라면 `nil`로 초기화하세요.
+`alignment`로 날짜의 가로 정렬을 지정합니다. 기본값은 `.center`이며 `.leading`과 `.trailing`도 지원합니다.
+라벨과 미선택 문구의 위치는 유지됩니다.
+미선택 필드를 누르면 시스템 달력이 열립니다. 체크 표시를 누르면 현재 날짜를 확정하고,
+취소하거나 달력을 닫으면 미선택 상태를 유지합니다. 선택한 날짜는 기본 날짜 선택기로 수정할 수 있습니다.
+
+첫 선택 화면의 VoiceOver 버튼 이름은 앱의 기본 문자열 카탈로그(`Localizable.xcstrings`)에서
+`Cancel`과 `Confirm` 키를 찾습니다. 한국어 번역은 각각 `취소`, `확인`으로 등록하세요.
+번역이 없으면 영어 키가 그대로 표시됩니다.
+
+```swift
+import SwiftUI
+import GoogleStyleSwiftUI
+
+struct BirthdayView: View {
+  @State private var birthday: Date? = nil
+  @State private var upperBound = Date.now
+  @State private var errorMessage = ""
+
+  var body: some View {
+    GSDatePicker(selection: $birthday,
+                 in: Date.distantPast...upperBound,
+                 placeholder: "생년월일",
+                 alignment: .leading,
+                 errorMessage: $errorMessage,
+                 description: "오늘까지의 날짜를 선택하세요.")
+  }
+}
+```
 
 ## TextField
 `limit` 기본값은 `100`이며, `0` 이하 값은 안전한 최소값인 `1`로 정규화됩니다.

@@ -44,6 +44,7 @@
 - `Sources/GoogleStyleSwiftUI/Public/GSMultilineTextField.swift`
 - `Sources/GoogleStyleSwiftUI/Public/GSTextView.swift`
 - `Sources/GoogleStyleSwiftUI/Public/GSSecureField.swift`
+- `Sources/GoogleStyleSwiftUI/Public/GSDatePicker.swift`
 
 ## PR/Review Operations
 
