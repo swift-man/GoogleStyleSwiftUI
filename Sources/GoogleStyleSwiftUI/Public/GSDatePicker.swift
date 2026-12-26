@@ -127,10 +127,6 @@ public struct GSDatePicker: View {
           }
         }
       }
-      .onChange(of: selection) { _ in
-        isChoosing = false
-        isFocused = false
-      }
       .frame(maxWidth: .infinity, minHeight: 55,
              alignment: Alignment(horizontal: alignment, vertical: .center))
       .background(background)
@@ -155,6 +151,11 @@ public struct GSDatePicker: View {
       } else if !description.isEmpty {
         GSText(description: description)
       }
+    }
+    .onChange(of: selection != nil) { _ in
+      isChoosing = false
+      isFocused = false
+      draft = nil
     }
     .modifier(GSInputContainerModifier(background: containerBackground))
   }

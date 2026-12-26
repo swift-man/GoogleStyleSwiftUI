@@ -50,6 +50,10 @@ Add `GoogleStyleSwiftUI` to your target dependencies.
 미선택 필드를 누르면 시스템 달력이 열립니다. 체크 표시를 누르면 현재 날짜를 확정하고,
 취소하거나 달력을 닫으면 미선택 상태를 유지합니다. 선택한 날짜는 기본 날짜 선택기로 수정할 수 있습니다.
 
+첫 선택 화면의 VoiceOver 버튼 이름은 앱의 기본 문자열 카탈로그(`Localizable.xcstrings`)에서
+`Cancel`과 `Confirm` 키를 찾습니다. 한국어 번역은 각각 `취소`, `확인`으로 등록하세요.
+번역이 없으면 영어 키가 그대로 표시됩니다.
+
 ```swift
 import SwiftUI
 import GoogleStyleSwiftUI

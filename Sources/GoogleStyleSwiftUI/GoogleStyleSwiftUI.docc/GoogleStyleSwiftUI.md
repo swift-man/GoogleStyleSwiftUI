@@ -10,6 +10,8 @@ Use ``GSDatePicker`` to select a date without a time control. Pass an inclusive 
 Use an optional date binding to start without a selection. Set `alignment` to `.leading`, `.center` (the default), or `.trailing` to position the date independently of its label.
 Tap anywhere in an empty field to open the calendar. Confirm the displayed date with the checkmark, or dismiss the calendar to keep the selection empty.
 
+To localize the VoiceOver labels for the first selection, add the keys `Cancel` and `Confirm` to the host app's default `Localizable` string catalog. Without translations, VoiceOver uses the English keys.
+
 Use ``GSTextField`` for standard text input and ``GSSecureField`` for password input. Use ``GSMultilineTextField`` when you want SwiftUI's multiline `TextField(axis: .vertical)` behavior, and use ``GSTextView`` for long-form `TextEditor`-based editing.
 
 All text input components share the same public design goals:
