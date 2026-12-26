@@ -3,7 +3,8 @@ import SwiftUI
 /// A date-only picker with a floating label and optional validation message.
 public struct GSDatePicker: View {
   @Binding private var selection: Date?
-  @State private var referenceDate = Date.now
+  @State private var draft: Date?
+  @State private var isChoosing = false
   @Binding private var errorMessage: String
 #if os(iOS)
   @State private var isFocused = false
@@ -39,6 +40,7 @@ public struct GSDatePicker: View {
 
   /// Shows the placeholder inside the field until a date is selected or editing begins.
   /// Set the binding to nil to clear the selection.
+  /// The first selection requires confirmation. Dismissing the calendar discards the draft.
   public init(selection: Binding<Date?>,
               in range: ClosedRange<Date>? = nil,
               placeholder: String,
@@ -58,38 +60,77 @@ public struct GSDatePicker: View {
   }
 
   public var body: some View {
-    let color = GSInputColorPolicy.color(errorMessage: errorMessage, isFocused: isFocused)
-    let floating = isFocused || selection != nil
-    let date = Binding<Date>(get: {
-      if let selection { return selection }
-      guard let range else { return referenceDate }
-      return min(max(referenceDate, range.lowerBound), range.upperBound)
-    }, set: { selection = $0 })
+    let editing = isChoosing || (selection != nil && isFocused)
+    let color = GSInputColorPolicy.color(errorMessage: errorMessage, isFocused: editing)
+    let floating = editing || selection != nil
+    let pending = Binding<Date>(get: {
+      GSDateSelectionPolicy.clamped(draft ?? .now, to: range)
+    }, set: { draft = $0 })
 
     VStack {
       Group {
+        if let current = selection {
+          let date = Binding<Date>(get: { selection ?? current }, set: { selection = $0 })
+          Group {
 #if os(iOS)
-        GSCompactDatePicker(selection: date, isEditing: $isFocused, alignment: alignment,
-                            range: range, label: placeholder)
+            GSCompactDatePicker(selection: date, isEditing: $isFocused, alignment: alignment,
+                                range: range, label: placeholder)
 #else
-        Group {
-          if let range {
-            DatePicker(placeholder, selection: date, in: range, displayedComponents: .date)
-          } else {
-            DatePicker(placeholder, selection: date, displayedComponents: .date)
+            GSCalendarInput(selection: date, range: range, label: placeholder)
+              .focused($isFocused)
+#endif
+          }
+          .padding(.horizontal, GSInputContainerMetrics.horizontalPadding)
+          .padding(.vertical, 12)
+        } else {
+          Button {
+            draft = GSDateSelectionPolicy.clamped(.now, to: range)
+            isChoosing = true
+          } label: {
+            ZStack {
+              if isChoosing {
+                Text(pending.wrappedValue, style: .date)
+                  .padding(.horizontal, GSInputContainerMetrics.horizontalPadding)
+              }
+            }
+            .frame(maxWidth: .infinity, minHeight: 55,
+                   alignment: Alignment(horizontal: alignment, vertical: .center))
+            .contentShape(Rectangle())
+          }
+          .buttonStyle(.plain)
+          .accessibilityLabel(Text(placeholder))
+          .accessibilityValue(Text(""))
+          .popover(isPresented: $isChoosing) {
+            VStack {
+              GSCalendarInput(selection: pending, range: range, label: placeholder)
+                .datePickerStyle(.graphical)
+              HStack {
+                Button(role: .cancel) { isChoosing = false } label: {
+                  Image(systemName: "xmark").accessibilityLabel(Text("Cancel"))
+                }
+                Spacer()
+                Button {
+                  let chosen = pending.wrappedValue
+                  isChoosing = false
+                  if selection == nil { selection = chosen }
+                } label: {
+                  Image(systemName: "checkmark").accessibilityLabel(Text("Confirm"))
+                }
+                .keyboardShortcut(.defaultAction)
+              }
+              .buttonStyle(.bordered)
+            }
+            .padding()
+#if os(iOS)
+            .presentationDetents([.medium, .large])
+#endif
           }
         }
-        .labelsHidden()
-        .focused($isFocused)
-#endif
       }
-      .overlay {
-        if !floating {
-          background.allowsHitTesting(false)
-        }
+      .onChange(of: selection) { _ in
+        isChoosing = false
+        isFocused = false
       }
-      .padding(.horizontal, GSInputContainerMetrics.horizontalPadding)
-      .padding(.vertical, 12)
       .frame(maxWidth: .infinity, minHeight: 55,
              alignment: Alignment(horizontal: alignment, vertical: .center))
       .background(background)
