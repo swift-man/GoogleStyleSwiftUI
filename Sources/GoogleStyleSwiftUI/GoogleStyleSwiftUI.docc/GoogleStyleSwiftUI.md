@@ -4,7 +4,11 @@ Build Google-style SwiftUI input components with floating placeholders, validati
 
 ## Overview
 
-`GoogleStyleSwiftUI` provides reusable SwiftUI form components for single-line, secure, multiline, and long-form text input.
+`GoogleStyleSwiftUI` provides reusable SwiftUI form components for text input and date selection.
+
+Use ``GSDatePicker`` to select a date without a time control. Pass an inclusive date range with `in:` to limit the available dates.
+Use an optional date binding to start without a selection. Set `alignment` to `.leading`, `.center` (the default), or `.trailing` to position the date independently of its label.
+Tap anywhere in an empty field to open the calendar. Confirm the displayed date with the checkmark, or dismiss the calendar to keep the selection empty.
 
 Use ``GSTextField`` for standard text input and ``GSSecureField`` for password input. Use ``GSMultilineTextField`` when you want SwiftUI's multiline `TextField(axis: .vertical)` behavior, and use ``GSTextView`` for long-form `TextEditor`-based editing.
 
@@ -37,6 +41,10 @@ struct ContentView: View {
 ```
 
 ## Topics
+
+### Date Selection
+
+- ``GSDatePicker``
 
 ### Text Input
 
