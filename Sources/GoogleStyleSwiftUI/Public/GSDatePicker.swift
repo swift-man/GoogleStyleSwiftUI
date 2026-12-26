@@ -41,6 +41,8 @@ public struct GSDatePicker: View {
   /// Shows the placeholder inside the field until a date is selected or editing begins.
   /// Set the binding to nil to clear the selection.
   /// The first selection requires confirmation. Dismissing the calendar discards the draft.
+  /// Keep a non-nil selection inside the inclusive range. When changing the range,
+  /// update the selection to a valid date or clear it at the same time.
   public init(selection: Binding<Date?>,
               in range: ClosedRange<Date>? = nil,
               placeholder: String,
@@ -102,8 +104,16 @@ public struct GSDatePicker: View {
           .accessibilityValue(Text(""))
           .popover(isPresented: $isChoosing) {
             VStack {
+#if os(iOS)
+              ScrollView {
+                GSCalendarInput(selection: pending, range: range, label: placeholder)
+                  .datePickerStyle(.graphical)
+              }
+              .frame(idealHeight: 360, maxHeight: 420)
+#else
               GSCalendarInput(selection: pending, range: range, label: placeholder)
                 .datePickerStyle(.graphical)
+#endif
               HStack {
                 Button(role: .cancel) { isChoosing = false } label: {
                   Image(systemName: "xmark").accessibilityLabel(Text("Cancel"))
@@ -119,10 +129,12 @@ public struct GSDatePicker: View {
                 .keyboardShortcut(.defaultAction)
               }
               .buttonStyle(.bordered)
+              .fixedSize(horizontal: false, vertical: true)
+              .layoutPriority(1)
             }
             .padding()
 #if os(iOS)
-            .presentationDetents([.medium, .large])
+            .presentationDetents([.large])
 #endif
           }
         }
