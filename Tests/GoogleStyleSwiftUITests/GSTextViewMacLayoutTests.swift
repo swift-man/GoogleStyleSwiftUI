@@ -34,6 +34,31 @@ final class GSTextViewMacLayoutTests: XCTestCase {
     XCTAssertGreaterThanOrEqual(visibleHeight + 0.5, firstLine.height)
   }
 
+  func testContentHeightCentersOneLineAndReservesMessageOutsideBorder() throws {
+    let plain = fittedHeight("한글 Text")
+    XCTAssertEqual(plain, 106, accuracy: 2)
+    XCTAssertEqual(fittedHeight("한글 Text", error: "Error") - plain, 40, accuracy: 1)
+    XCTAssertEqual(fittedHeight("한글 Text", error: "Error", limit: 80), plain + 40, accuracy: 1)
+    XCTAssertGreaterThan(fittedHeight("한글 Text", fontSize: 24), plain)
+  }
+
+  func testContentHeightGrowsForWrappingAndTrailingNewlineThenScrolls() {
+    let line = fittedHeight("First")
+    XCTAssertGreaterThan(fittedHeight("First\n"), line)
+    let long = String(repeating: "한글 Text ", count: 30)
+    XCTAssertEqual(fittedHeight(long, limit: 170), 170, accuracy: 1)
+    XCTAssertEqual(fittedHeight(long, error: "Error", limit: 170), 170, accuracy: 1)
+  }
+
+  private func fittedHeight(_ text: String, error: String = "", limit: CGFloat = 250,
+                            fontSize: CGFloat = 16) -> CGFloat {
+    let host = NSHostingView(rootView: FittedEditor(text: text, message: error, limit: limit)
+      .font(.system(size: fontSize))
+      .frame(width: 236)
+      .fixedSize(horizontal: false, vertical: true))
+    return host.fittingSize.height
+  }
+
   private func focusedEditor(
     minHeight: CGFloat, height: CGFloat
   ) async throws -> (NSHostingView<some View>, NSTextView) {
@@ -69,6 +94,19 @@ final class GSTextViewMacLayoutTests: XCTestCase {
       }
     }
     return nil
+  }
+}
+
+private struct FittedEditor: View {
+  let text: String
+  let message: String
+  let limit: CGFloat
+  @FocusState private var focused: Bool
+
+  var body: some View {
+    GSTextView(text: .constant(text), placeholder: "Label", isFocused: $focused,
+               errorMessage: .constant(message), containerBackground: .black)
+      .fittingContent(maxHeight: limit)
   }
 }
 

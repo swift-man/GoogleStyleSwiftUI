@@ -30,6 +30,7 @@ public struct GSTextView: View {
     // back from the bottom padding so the editor keeps the same room for text.
 #if os(macOS)
     static let platformTextTopInset: CGFloat = 8
+    @MainActor static let lineFragmentPadding = NSTextContainer().lineFragmentPadding
 #else
     static let platformTextTopInset: CGFloat = 0
 #endif
@@ -57,7 +58,20 @@ public struct GSTextView: View {
   private let background: Color
   private let containerBackground: Color?
   private let limit: Int
-  private let minHeight: CGFloat
+  private var minHeight: CGFloat
+#if os(macOS)
+  private var contentHeightLimit: CGFloat?
+
+  /// Grow from a centered first line to the specified total height, then scroll.
+  /// Replaces the initializer's minimum. One line, the label and any supporting
+  /// message always take precedence over the limit.
+  public func fittingContent(maxHeight: CGFloat) -> Self {
+    var copy = self
+    copy.contentHeightLimit = maxHeight
+    copy.minHeight = 45
+    return copy
+  }
+#endif
 
   /// Google style long-form text editor with floating placeholder and max length support.
   ///
@@ -98,7 +112,15 @@ public struct GSTextView: View {
           .accessibilityHidden(true)
       }
 
+#if os(macOS)
+      if let contentHeightLimit {
+        fittedEditor(limit: contentHeightLimit)
+      } else {
+        editor
+      }
+#else
       editor
+#endif
 
       if !errorMessage.isEmpty {
         GSErrorMessage(errorMessage: errorMessage)
@@ -109,6 +131,38 @@ public struct GSTextView: View {
     .modifier(GSInputContainerModifier(background: containerBackground,
                                       verticalPadding: dynamicTypeSize.isAccessibilitySize ? Layout.accessibilityContainerPadding : GSInputContainerMetrics.verticalPadding))
   }
+
+#if os(macOS)
+  private func fittedEditor(limit: CGFloat) -> some View {
+    let accessible = dynamicTypeSize.isAccessibilitySize
+    let inset = accessible ? Layout.editorVerticalInset : Layout.floatingTextTopPadding + Layout.platformTextTopInset
+    let label = accessible ? 0 : Layout.floatingLabelTopInset
+    let container = accessible ? Layout.accessibilityContainerPadding : GSInputContainerMetrics.verticalPadding
+    let message = errorMessage.isEmpty && description.isEmpty ? 0 : GSBottomTextModifier.totalHeight
+    let available = limit - label - message - (containerBackground == nil ? 0 : 2 * container)
+    // NSTextContainer adds line-fragment padding on both sides of the text.
+    let horizontal = Layout.horizontalTextPadding + Layout.lineFragmentPadding
+    let measured = text.isEmpty || text.hasSuffix("\n") ? text + " " : text
+
+    return ZStack {
+      Text(verbatim: "Ag")
+        .fixedSize()
+        .frame(width: 0)
+        .padding(.vertical, inset)
+      Text(verbatim: measured)
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.horizontal, horizontal)
+        .padding(.vertical, inset)
+        .frame(maxWidth: .infinity, maxHeight: max(45, available))
+        .fixedSize(horizontal: false, vertical: true)
+    }
+    .frame(minHeight: 45)
+    .padding(.top, label)
+    .hidden()
+    .accessibilityHidden(true)
+    .overlay { editor }
+  }
+#endif
 
   private var editor: some View {
     ZStack(alignment: .topLeading) {
