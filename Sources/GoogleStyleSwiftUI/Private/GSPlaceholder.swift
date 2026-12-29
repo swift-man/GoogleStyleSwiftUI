@@ -16,7 +16,6 @@ struct GSPlaceholder: View {
   
   private let background: Color
   private let floatingYOffset: CGFloat
-  private let collapsedFont: Font
   
   @Binding
   private var foregroundColor: Color
@@ -28,14 +27,12 @@ struct GSPlaceholder: View {
        offsetY: Binding<OffsetY>,
        foregroundColor: Binding<Color>,
        background: Color,
-       floatingYOffset: CGFloat,
-       collapsedFont: Font = .title3) {
+       floatingYOffset: CGFloat) {
     self._offsetY = offsetY
     self._foregroundColor = foregroundColor
     self.placeholder = placeholder
     self.background = background
     self.floatingYOffset = floatingYOffset
-    self.collapsedFont = collapsedFont
   }
   
   var body: some View {
@@ -47,7 +44,7 @@ struct GSPlaceholder: View {
                               trailing: 5))
           .frame(alignment: .leading)
           .background(background)
-          .font(offsetY == .top ? Font.body : collapsedFont)
+          .font(offsetY == .top ? Font.body : Font.title3)
           .foregroundColor(offsetY == .top ? foregroundColor : GSColorStyle.normal.color)
           .offset(x: offsetY == .top ? GSFloatingLabelMetrics.floatingHorizontalOffset : 15,
                   y: offsetY == .top ? floatingYOffset : 0)
