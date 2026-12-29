@@ -83,6 +83,44 @@ final class GSTextViewMacLayoutTests: XCTestCase {
     }
   }
 
+  func testCollapsedMultilineLabelFitsUntilHeightLimit() {
+    let label = "First\nSecond\nThird\nFourth\nFifth\nSixth"
+    func height(_ limit: CGFloat) -> CGFloat {
+      NSHostingView(rootView: FittedEditor(text: "", message: "", limit: limit, label: label)
+        .font(.system(size: 16)).frame(width: 236)
+        .fixedSize(horizontal: false, vertical: true)).fittingSize.height
+    }
+    let labelHeight = NSHostingView(rootView: Text(label).font(.title3).fixedSize()).fittingSize.height
+    XCTAssertGreaterThanOrEqual(height(250), labelHeight + 2 * GSInputContainerMetrics.verticalPadding
+                                + GSTextView.Layout.floatingLabelTopInset)
+    XCTAssertEqual(height(120), 120, accuracy: 1)
+  }
+
+  func testWrappedKoreanTextFitsThenScrollsAtLimit() throws {
+    for repeats in [3, 40] {
+      let text = String(repeating: "여러 줄로 입력한 문장입니다. ", count: repeats)
+      let host = NSHostingView(rootView: FittedEditor(text: text, message: "", limit: 240)
+        .font(.system(size: 16)).frame(width: 236).fixedSize(horizontal: false, vertical: true))
+      let window = NSWindow(contentRect: NSRect(origin: .zero, size: host.fittingSize),
+                            styleMask: .borderless, backing: .buffered, defer: false)
+      window.contentView = host
+      host.layoutSubtreeIfNeeded()
+      let view = try XCTUnwrap(findTextView(in: host))
+      let manager = try XCTUnwrap(view.layoutManager)
+      let container = try XCTUnwrap(view.textContainer)
+      manager.ensureLayout(for: container)
+      let scroll = try XCTUnwrap(view.enclosingScrollView)
+      let visible = scroll.contentView.bounds.height
+      if repeats == 3 {
+        XCTAssertLessThan(host.fittingSize.height, 240)
+        XCTAssertLessThanOrEqual(manager.usedRect(for: container).height, visible + 1)
+      } else {
+        XCTAssertEqual(host.fittingSize.height, 240, accuracy: 1)
+        XCTAssertGreaterThan(try XCTUnwrap(scroll.documentView).bounds.height, visible)
+      }
+    }
+  }
+
   func testFocusedMultilineHintIncreasesHeight() async throws {
     let host = NSHostingView(rootView: FittedEditor(
       text: "", message: "", limit: 250, hint: "One\nTwo\nThree\nFour\nFive"
