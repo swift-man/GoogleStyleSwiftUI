@@ -63,9 +63,10 @@ public struct GSTextView: View {
   private var contentHeightLimit: CGFloat?
 
   /// Grow from a centered first line to the specified total height, then scroll.
-  /// Replaces the initializer's minimum. One line, the label and any supporting
-  /// message always take precedence over the limit. Supply a finite width
-  /// for wrapping, including inside a horizontal scroll view.
+  /// Replaces the initializer's minimum. A smaller height proposed by the parent
+  /// also limits growth. One line, a floating or separate label, and supporting
+  /// text take precedence over both limits. A collapsed label inside an empty
+  /// field is subject to the limit. Supply a finite width for wrapping.
   public func fittingContent(maxHeight: CGFloat) -> Self {
     var copy = self
     copy.contentHeightLimit = maxHeight
