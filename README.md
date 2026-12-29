@@ -155,6 +155,13 @@ struct ArticleView: View {
 }
 ```
 
+macOS에서는 `GSTextView(...).fittingContent(maxHeight: 160).font(.system(size: 16))`으로
+입력한 줄 수에 따라 높이를 조절할 수 있습니다. 한 줄일 때 테두리 안의 위아래 여백이 같고
+자동 줄바꿈과 마지막 빈 줄도 높이에 반영됩니다. 최대 높이에 도달하면 내부에서 스크롤합니다.
+최대 높이는 배경 여백과 오류 또는 설명 영역을 포함하며, 공간이 부족할 때는 한 줄과 안내 문구를
+표시하는 데 필요한 높이를 우선합니다. 이 모드에서는 생성자의 `minHeight`를 대체합니다.
+가로 스크롤처럼 너비가 제한되지 않는 곳에서는 줄바꿈을 위해 `.frame(width: 300)`처럼 너비를 지정하세요.
+
 ## SecureField
 ```swift
 import SwiftUI

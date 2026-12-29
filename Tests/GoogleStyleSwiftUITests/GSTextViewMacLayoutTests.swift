@@ -34,6 +34,148 @@ final class GSTextViewMacLayoutTests: XCTestCase {
     XCTAssertGreaterThanOrEqual(visibleHeight + 0.5, firstLine.height)
   }
 
+  func testContentHeightCentersOneLineAndReservesMessageOutsideBorder() throws {
+    let plain = fittedHeight("한글 Text")
+    XCTAssertEqual(plain, 106, accuracy: 2)
+    XCTAssertEqual(fittedHeight("한글 Text", error: "Error") - plain, 40, accuracy: 1)
+    XCTAssertEqual(fittedHeight("한글 Text", error: "Error", limit: 80), plain + 40, accuracy: 1)
+    XCTAssertGreaterThan(fittedHeight("한글 Text", fontSize: 24), plain)
+  }
+
+  func testContentHeightGrowsForWrappingAndTrailingNewlineThenScrolls() {
+    let line = fittedHeight("First")
+    XCTAssertGreaterThan(fittedHeight("First\n"), line)
+    XCTAssertEqual(fittedHeight("First\r\n"), fittedHeight("First\n"), accuracy: 1)
+    let long = String(repeating: "한글 Text ", count: 30)
+    XCTAssertEqual(fittedHeight(long, limit: 170), 170, accuracy: 1)
+    XCTAssertEqual(fittedHeight(long, error: "Error", limit: 170), 170, accuracy: 1)
+  }
+
+  func testFittedFirstLineIsCenteredInsideBorder() throws {
+    let host = NSHostingView(rootView: FittedEditor(text: "한글 Text", message: "", limit: 200)
+      .font(.system(size: 16)).frame(width: 236).fixedSize(horizontal: false, vertical: true))
+    let window = NSWindow(contentRect: NSRect(origin: .zero, size: host.fittingSize),
+                          styleMask: .borderless, backing: .buffered, defer: false)
+    window.contentView = host
+    host.layoutSubtreeIfNeeded()
+    let view = try XCTUnwrap(findTextView(in: host))
+    let manager = try XCTUnwrap(view.layoutManager)
+    manager.ensureLayout(for: try XCTUnwrap(view.textContainer))
+    let line = manager.lineFragmentRect(forGlyphAt: 0, effectiveRange: nil)
+    let origin = view.textContainerOrigin
+    let rect = host.convert(line.offsetBy(dx: origin.x, dy: origin.y), from: view)
+    let top = host.isFlipped ? rect.minY : host.bounds.height - rect.maxY
+    let above = top - GSInputContainerMetrics.verticalPadding - GSTextView.Layout.floatingLabelTopInset
+    let below = host.bounds.height - GSInputContainerMetrics.verticalPadding - top - rect.height
+    XCTAssertEqual(above, below, accuracy: 2)
+  }
+
+  func testAccessibilityLabelAndSupportingTextFitWithinLimit() {
+    for background: Color? in [nil, .black] {
+      let host = NSHostingView(rootView: FittedEditor(
+        text: String(repeating: "Long text ", count: 60), message: "", limit: 200,
+        label: "An accessibility label that wraps across lines", detail: "Description",
+        background: background
+      )
+      .environment(\.dynamicTypeSize, .accessibility3)
+      .frame(width: 190).fixedSize(horizontal: false, vertical: true))
+      XCTAssertEqual(host.fittingSize.height, 200, accuracy: 1)
+    }
+  }
+
+  func testCollapsedMultilineLabelFitsUntilHeightLimit() {
+    let label = "First\nSecond\nThird\nFourth\nFifth\nSixth"
+    func height(_ limit: CGFloat) -> CGFloat {
+      NSHostingView(rootView: FittedEditor(text: "", message: "", limit: limit, label: label)
+        .font(.system(size: 16)).frame(width: 236)
+        .fixedSize(horizontal: false, vertical: true)).fittingSize.height
+    }
+    let labelHeight = NSHostingView(rootView: Text(label).font(.title3).fixedSize()).fittingSize.height
+    XCTAssertGreaterThanOrEqual(height(250), labelHeight + 2 * GSInputContainerMetrics.verticalPadding
+                                + GSTextView.Layout.floatingLabelTopInset)
+    XCTAssertEqual(height(120), 120, accuracy: 1)
+  }
+
+  func testMultilineLabelClearsFirstLineAfterFocus() async throws {
+    let label = "First\nSecond\nThird\nFourth\nFifth\nSixth"
+    let host = NSHostingView(rootView: FittedEditor(text: "", message: "", limit: 250,
+                                                   label: label, hint: "Hint")
+      .font(.system(size: 16)).frame(width: 236).fixedSize(horizontal: false, vertical: true))
+    let collapsed = NSHostingView(rootView: Text(label).font(.title3).fixedSize()).fittingSize.height
+    let floating = NSHostingView(rootView: Text(label).font(.body).fixedSize()).fittingSize.height
+    let padding = GSInputContainerMetrics.verticalPadding
+    XCTAssertGreaterThanOrEqual(host.fittingSize.height, collapsed + 2 * padding)
+    let window = NSWindow(contentRect: NSRect(origin: .zero, size: host.fittingSize),
+                          styleMask: [.titled], backing: .buffered, defer: false)
+    window.contentView = host
+    window.makeKeyAndOrderFront(nil)
+    defer { window.orderOut(nil) }
+    let ready = NSPredicate { _, _ in
+      host.layoutSubtreeIfNeeded()
+      return self.findTextView(in: host).map { window.firstResponder === $0 } ?? false
+    }
+    await fulfillment(of: [XCTNSPredicateExpectation(predicate: ready, object: nil)], timeout: 5)
+    window.setContentSize(host.fittingSize)
+    host.layoutSubtreeIfNeeded()
+    let view = try XCTUnwrap(findTextView(in: host))
+    let rect = host.convert(view.bounds, from: view)
+    let top = host.isFlipped ? rect.minY : host.bounds.height - rect.maxY
+    XCTAssertGreaterThanOrEqual(top, padding + floating)
+    XCTAssertGreaterThanOrEqual(host.fittingSize.height, 2 * padding + floating + 20)
+    XCTAssertLessThanOrEqual(host.fittingSize.height, 250)
+  }
+
+  func testWrappedKoreanTextFitsThenScrollsAtLimit() throws {
+    for repeats in [3, 40] {
+      let text = String(repeating: "여러 줄로 입력한 문장입니다. ", count: repeats)
+      let host = NSHostingView(rootView: FittedEditor(text: text, message: "", limit: 240)
+        .font(.system(size: 16)).frame(width: 236).fixedSize(horizontal: false, vertical: true))
+      let window = NSWindow(contentRect: NSRect(origin: .zero, size: host.fittingSize),
+                            styleMask: .borderless, backing: .buffered, defer: false)
+      window.contentView = host
+      host.layoutSubtreeIfNeeded()
+      let view = try XCTUnwrap(findTextView(in: host))
+      let manager = try XCTUnwrap(view.layoutManager)
+      let container = try XCTUnwrap(view.textContainer)
+      manager.ensureLayout(for: container)
+      let scroll = try XCTUnwrap(view.enclosingScrollView)
+      let visible = scroll.contentView.bounds.height
+      if repeats == 3 {
+        XCTAssertLessThan(host.fittingSize.height, 240)
+        XCTAssertLessThanOrEqual(manager.usedRect(for: container).height, visible + 1)
+      } else {
+        XCTAssertEqual(host.fittingSize.height, 240, accuracy: 1)
+        XCTAssertGreaterThan(try XCTUnwrap(scroll.documentView).bounds.height, visible)
+      }
+    }
+  }
+
+  func testFocusedMultilineHintIncreasesHeight() async throws {
+    let host = NSHostingView(rootView: FittedEditor(
+      text: "", message: "", limit: 250, hint: "One\nTwo\nThree\nFour\nFive"
+    ).font(.system(size: 16)).frame(width: 236).fixedSize(horizontal: false, vertical: true))
+    let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 236, height: 250),
+                          styleMask: [.titled], backing: .buffered, defer: false)
+    window.contentView = host
+    window.makeKeyAndOrderFront(nil)
+    defer { window.orderOut(nil) }
+    let ready = NSPredicate { _, _ in
+      host.layoutSubtreeIfNeeded()
+      return host.fittingSize.height > 130
+    }
+    await fulfillment(of: [XCTNSPredicateExpectation(predicate: ready, object: nil)], timeout: 5)
+    XCTAssertLessThanOrEqual(host.fittingSize.height, 250)
+  }
+
+  private func fittedHeight(_ text: String, error: String = "", limit: CGFloat = 250,
+                            fontSize: CGFloat = 16) -> CGFloat {
+    let host = NSHostingView(rootView: FittedEditor(text: text, message: error, limit: limit)
+      .font(.system(size: fontSize))
+      .frame(width: 236)
+      .fixedSize(horizontal: false, vertical: true))
+    return host.fittingSize.height
+  }
+
   private func focusedEditor(
     minHeight: CGFloat, height: CGFloat
   ) async throws -> (NSHostingView<some View>, NSTextView) {
@@ -69,6 +211,24 @@ final class GSTextViewMacLayoutTests: XCTestCase {
       }
     }
     return nil
+  }
+}
+
+private struct FittedEditor: View {
+  let text: String
+  let message: String
+  let limit: CGFloat
+  var label = "Label"
+  var hint = ""
+  var detail = ""
+  var background: Color? = .black
+  @FocusState private var focused: Bool
+
+  var body: some View {
+    GSTextView(text: .constant(text), placeholder: label, editingPlaceholder: hint, isFocused: $focused,
+               errorMessage: .constant(message), description: detail, containerBackground: background)
+      .fittingContent(maxHeight: limit)
+      .onAppear { if !hint.isEmpty { focused = true } }
   }
 }
 

@@ -30,6 +30,7 @@ public struct GSTextView: View {
     // back from the bottom padding so the editor keeps the same room for text.
 #if os(macOS)
     static let platformTextTopInset: CGFloat = 8
+    @MainActor static let lineFragmentPadding = NSTextContainer().lineFragmentPadding
 #else
     static let platformTextTopInset: CGFloat = 0
 #endif
@@ -57,7 +58,21 @@ public struct GSTextView: View {
   private let background: Color
   private let containerBackground: Color?
   private let limit: Int
-  private let minHeight: CGFloat
+  private var minHeight: CGFloat
+#if os(macOS)
+  private var contentHeightLimit: CGFloat?
+
+  /// Grow from a centered first line to the specified total height, then scroll.
+  /// Replaces the initializer's minimum. One line, the label and any supporting
+  /// message always take precedence over the limit. Supply a finite width
+  /// for wrapping, including inside a horizontal scroll view.
+  public func fittingContent(maxHeight: CGFloat) -> Self {
+    var copy = self
+    copy.contentHeightLimit = maxHeight
+    copy.minHeight = 45
+    return copy
+  }
+#endif
 
   /// Google style long-form text editor with floating placeholder and max length support.
   ///
@@ -90,15 +105,36 @@ public struct GSTextView: View {
   }
 
   public var body: some View {
+#if os(macOS)
+    if let contentHeightLimit {
+      GSTextViewHeightLayout(limit: contentHeightLimit) { content }
+    } else {
+      content
+    }
+#else
+    content
+#endif
+  }
+
+  private var content: some View {
     VStack(alignment: .leading, spacing: 0) {
       if dynamicTypeSize.isAccessibilitySize {
         Text(placeholder)
           .font(.caption)
+          .fixedSize(horizontal: false, vertical: fitsContent)
           .foregroundStyle(isPlaceholderFloating ? color : GSColorStyle.normal.color)
           .accessibilityHidden(true)
       }
 
+#if os(macOS)
+      if contentHeightLimit != nil {
+        fittedEditor
+      } else {
+        editor
+      }
+#else
       editor
+#endif
 
       if !errorMessage.isEmpty {
         GSErrorMessage(errorMessage: errorMessage)
@@ -109,6 +145,65 @@ public struct GSTextView: View {
     .modifier(GSInputContainerModifier(background: containerBackground,
                                       verticalPadding: dynamicTypeSize.isAccessibilitySize ? Layout.accessibilityContainerPadding : GSInputContainerMetrics.verticalPadding))
   }
+
+#if os(macOS)
+  private var fittedEditor: some View {
+    VStack(alignment: .leading, spacing: 0) {
+      if !dynamicTypeSize.isAccessibilitySize && isPlaceholderFloating {
+        // Keep the last line on the border. Only the excess over the
+        // single-line overlap adds height above the editor.
+        let overlap = Layout.floatingLabelTopInset - Layout.floatingLabelYOffset
+        placeholderView
+          .fixedSize(horizontal: false, vertical: true)
+          .frame(minHeight: overlap, alignment: .bottom)
+          .padding(.leading, Layout.floatingLabelXOffset)
+          .padding(.bottom, -overlap)
+          .offset(y: Layout.floatingLabelTopInset + Layout.floatingLabelYOffset)
+          .zIndex(1)
+          .allowsHitTesting(false)
+          .accessibilityHidden(true)
+      }
+      fittedInput
+    }
+  }
+
+  private var fittedInput: some View {
+    let accessible = dynamicTypeSize.isAccessibilitySize
+    let inset = accessible ? Layout.editorVerticalInset : Layout.floatingTextTopPadding + Layout.platformTextTopInset
+    let label = accessible ? 0 : Layout.floatingLabelTopInset
+    // NSTextContainer adds line-fragment padding on both sides of the text.
+    let horizontal = Layout.horizontalTextPadding + Layout.lineFragmentPadding
+    let measured = (text.last?.isNewline ?? true) ? text + " " : text
+
+    return ZStack {
+      Text(verbatim: "Ag")
+        .fixedSize()
+        .frame(width: 0)
+        .padding(.vertical, inset)
+        .frame(minHeight: 45)
+        .fixedSize(horizontal: false, vertical: true)
+      // Let the surrounding stack reserve the actual caption and footer
+      // heights before compressing the text measurement.
+      ZStack {
+        Text(verbatim: measured)
+          .fixedSize(horizontal: false, vertical: true)
+          .padding(.horizontal, horizontal)
+          .padding(.vertical, inset)
+        if !accessible && !isPlaceholderFloating {
+          placeholderView
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        editingPlaceholderView
+          .fixedSize(horizontal: false, vertical: true)
+      }
+      .frame(maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
+    }
+    .padding(.top, label)
+    .hidden()
+    .accessibilityHidden(true)
+    .overlay { editor }
+  }
+#endif
 
   private var editor: some View {
     ZStack(alignment: .topLeading) {
@@ -143,7 +238,7 @@ public struct GSTextView: View {
       GSRoundedBorder(color: $color)
         .allowsHitTesting(false)
 
-      if !dynamicTypeSize.isAccessibilitySize {
+      if !dynamicTypeSize.isAccessibilitySize && !(fitsContent && isPlaceholderFloating) {
         placeholderView
           .allowsHitTesting(false)
           .accessibilityHidden(true)
@@ -152,8 +247,16 @@ public struct GSTextView: View {
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
-    .padding(.top, isPlaceholderFloating && !dynamicTypeSize.isAccessibilitySize ? Layout.floatingLabelTopInset : 0)
+    .padding(.top, (isPlaceholderFloating || fitsContent) && !dynamicTypeSize.isAccessibilitySize ? Layout.floatingLabelTopInset : 0)
     .frame(minHeight: minHeight)
+  }
+
+  private var fitsContent: Bool {
+#if os(macOS)
+    contentHeightLimit != nil
+#else
+    false
+#endif
   }
 
   private var textTopPadding: CGFloat {
@@ -167,7 +270,10 @@ public struct GSTextView: View {
   }
 
   private var placeholderView: some View {
-    Text(placeholder)
+    // Reserve the horizontal inset during wrapping instead of shifting a
+    // full-width label outside the border after layout.
+    let collapsed = fitsContent && !isPlaceholderFloating
+    return Text(placeholder)
       .padding(EdgeInsets(top: 0,
                           leading: isPlaceholderFloating ? GSFloatingLabelMetrics.floatingLeadingPadding : 0,
                           bottom: 0,
@@ -175,8 +281,11 @@ public struct GSTextView: View {
       .background(isPlaceholderFloating ? background : .clear)
       .font(isPlaceholderFloating ? Font.body : Font.title3)
       .foregroundColor(isPlaceholderFloating ? color : GSColorStyle.normal.color)
-      .offset(x: isPlaceholderFloating ? Layout.floatingLabelXOffset : Layout.collapsedLabelXOffset,
-              y: isPlaceholderFloating ? Layout.floatingLabelYOffset : Layout.collapsedLabelYOffset)
+      .padding(.leading, collapsed ? Layout.collapsedLabelXOffset : 0)
+      .padding(.vertical, collapsed ? Layout.collapsedLabelYOffset : 0)
+      .offset(x: fitsContent ? 0 : (isPlaceholderFloating ? Layout.floatingLabelXOffset : Layout.collapsedLabelXOffset),
+              y: fitsContent ? 0 : (isPlaceholderFloating ? Layout.floatingLabelYOffset : Layout.collapsedLabelYOffset))
+      .frame(maxHeight: collapsed ? .infinity : nil, alignment: .center)
   }
 
   @ViewBuilder
