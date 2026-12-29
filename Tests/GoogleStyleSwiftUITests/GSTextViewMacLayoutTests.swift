@@ -45,9 +45,59 @@ final class GSTextViewMacLayoutTests: XCTestCase {
   func testContentHeightGrowsForWrappingAndTrailingNewlineThenScrolls() {
     let line = fittedHeight("First")
     XCTAssertGreaterThan(fittedHeight("First\n"), line)
+    XCTAssertEqual(fittedHeight("First\r\n"), fittedHeight("First\n"), accuracy: 1)
     let long = String(repeating: "한글 Text ", count: 30)
     XCTAssertEqual(fittedHeight(long, limit: 170), 170, accuracy: 1)
     XCTAssertEqual(fittedHeight(long, error: "Error", limit: 170), 170, accuracy: 1)
+  }
+
+  func testFittedFirstLineIsCenteredInsideBorder() throws {
+    let host = NSHostingView(rootView: FittedEditor(text: "한글 Text", message: "", limit: 200)
+      .font(.system(size: 16)).frame(width: 236).fixedSize(horizontal: false, vertical: true))
+    let window = NSWindow(contentRect: NSRect(origin: .zero, size: host.fittingSize),
+                          styleMask: .borderless, backing: .buffered, defer: false)
+    window.contentView = host
+    host.layoutSubtreeIfNeeded()
+    let view = try XCTUnwrap(findTextView(in: host))
+    let manager = try XCTUnwrap(view.layoutManager)
+    manager.ensureLayout(for: try XCTUnwrap(view.textContainer))
+    let line = manager.lineFragmentRect(forGlyphAt: 0, effectiveRange: nil)
+    let origin = view.textContainerOrigin
+    let rect = host.convert(line.offsetBy(dx: origin.x, dy: origin.y), from: view)
+    let top = host.isFlipped ? rect.minY : host.bounds.height - rect.maxY
+    let above = top - GSInputContainerMetrics.verticalPadding - GSTextView.Layout.floatingLabelTopInset
+    let below = host.bounds.height - GSInputContainerMetrics.verticalPadding - top - rect.height
+    XCTAssertEqual(above, below, accuracy: 2)
+  }
+
+  func testAccessibilityLabelAndSupportingTextFitWithinLimit() {
+    for background: Color? in [nil, .black] {
+      let host = NSHostingView(rootView: FittedEditor(
+        text: String(repeating: "Long text ", count: 60), message: "", limit: 200,
+        label: "An accessibility label that wraps across lines", detail: "Description",
+        background: background
+      )
+      .environment(\.dynamicTypeSize, .accessibility3)
+      .frame(width: 190).fixedSize(horizontal: false, vertical: true))
+      XCTAssertEqual(host.fittingSize.height, 200, accuracy: 1)
+    }
+  }
+
+  func testFocusedMultilineHintIncreasesHeight() async throws {
+    let host = NSHostingView(rootView: FittedEditor(
+      text: "", message: "", limit: 250, hint: "One\nTwo\nThree\nFour\nFive"
+    ).font(.system(size: 16)).frame(width: 236).fixedSize(horizontal: false, vertical: true))
+    let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 236, height: 250),
+                          styleMask: [.titled], backing: .buffered, defer: false)
+    window.contentView = host
+    window.makeKeyAndOrderFront(nil)
+    defer { window.orderOut(nil) }
+    let ready = NSPredicate { _, _ in
+      host.layoutSubtreeIfNeeded()
+      return host.fittingSize.height > 130
+    }
+    await fulfillment(of: [XCTNSPredicateExpectation(predicate: ready, object: nil)], timeout: 5)
+    XCTAssertLessThanOrEqual(host.fittingSize.height, 250)
   }
 
   private func fittedHeight(_ text: String, error: String = "", limit: CGFloat = 250,
@@ -101,12 +151,17 @@ private struct FittedEditor: View {
   let text: String
   let message: String
   let limit: CGFloat
+  var label = "Label"
+  var hint = ""
+  var detail = ""
+  var background: Color? = .black
   @FocusState private var focused: Bool
 
   var body: some View {
-    GSTextView(text: .constant(text), placeholder: "Label", isFocused: $focused,
-               errorMessage: .constant(message), containerBackground: .black)
+    GSTextView(text: .constant(text), placeholder: label, editingPlaceholder: hint, isFocused: $focused,
+               errorMessage: .constant(message), description: detail, containerBackground: background)
       .fittingContent(maxHeight: limit)
+      .onAppear { if !hint.isEmpty { focused = true } }
   }
 }
 

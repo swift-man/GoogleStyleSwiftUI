@@ -104,17 +104,30 @@ public struct GSTextView: View {
   }
 
   public var body: some View {
+#if os(macOS)
+    if let contentHeightLimit {
+      GSTextViewHeightLayout(limit: contentHeightLimit) { content }
+    } else {
+      content
+    }
+#else
+    content
+#endif
+  }
+
+  private var content: some View {
     VStack(alignment: .leading, spacing: 0) {
       if dynamicTypeSize.isAccessibilitySize {
         Text(placeholder)
           .font(.caption)
+          .fixedSize(horizontal: false, vertical: fitsContent)
           .foregroundStyle(isPlaceholderFloating ? color : GSColorStyle.normal.color)
           .accessibilityHidden(true)
       }
 
 #if os(macOS)
-      if let contentHeightLimit {
-        fittedEditor(limit: contentHeightLimit)
+      if contentHeightLimit != nil {
+        fittedEditor
       } else {
         editor
       }
@@ -133,30 +146,33 @@ public struct GSTextView: View {
   }
 
 #if os(macOS)
-  private func fittedEditor(limit: CGFloat) -> some View {
+  private var fittedEditor: some View {
     let accessible = dynamicTypeSize.isAccessibilitySize
     let inset = accessible ? Layout.editorVerticalInset : Layout.floatingTextTopPadding + Layout.platformTextTopInset
     let label = accessible ? 0 : Layout.floatingLabelTopInset
-    let container = accessible ? Layout.accessibilityContainerPadding : GSInputContainerMetrics.verticalPadding
-    let message = errorMessage.isEmpty && description.isEmpty ? 0 : GSBottomTextModifier.totalHeight
-    let available = limit - label - message - (containerBackground == nil ? 0 : 2 * container)
     // NSTextContainer adds line-fragment padding on both sides of the text.
     let horizontal = Layout.horizontalTextPadding + Layout.lineFragmentPadding
-    let measured = text.isEmpty || text.hasSuffix("\n") ? text + " " : text
+    let measured = (text.last?.isNewline ?? true) ? text + " " : text
 
     return ZStack {
       Text(verbatim: "Ag")
         .fixedSize()
         .frame(width: 0)
         .padding(.vertical, inset)
-      Text(verbatim: measured)
+        .frame(minHeight: 45)
         .fixedSize(horizontal: false, vertical: true)
-        .padding(.horizontal, horizontal)
-        .padding(.vertical, inset)
-        .frame(maxWidth: .infinity, maxHeight: max(45, available))
-        .fixedSize(horizontal: false, vertical: true)
+      // Let the surrounding stack reserve the actual caption and footer
+      // heights before compressing the text measurement.
+      ZStack {
+        Text(verbatim: measured)
+          .fixedSize(horizontal: false, vertical: true)
+          .padding(.horizontal, horizontal)
+          .padding(.vertical, inset)
+        editingPlaceholderView
+          .fixedSize(horizontal: false, vertical: true)
+      }
+      .frame(maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
     }
-    .frame(minHeight: 45)
     .padding(.top, label)
     .hidden()
     .accessibilityHidden(true)
@@ -206,8 +222,16 @@ public struct GSTextView: View {
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
-    .padding(.top, isPlaceholderFloating && !dynamicTypeSize.isAccessibilitySize ? Layout.floatingLabelTopInset : 0)
+    .padding(.top, (isPlaceholderFloating || fitsContent) && !dynamicTypeSize.isAccessibilitySize ? Layout.floatingLabelTopInset : 0)
     .frame(minHeight: minHeight)
+  }
+
+  private var fitsContent: Bool {
+#if os(macOS)
+    contentHeightLimit != nil
+#else
+    false
+#endif
   }
 
   private var textTopPadding: CGFloat {
@@ -230,7 +254,8 @@ public struct GSTextView: View {
       .font(isPlaceholderFloating ? Font.body : Font.title3)
       .foregroundColor(isPlaceholderFloating ? color : GSColorStyle.normal.color)
       .offset(x: isPlaceholderFloating ? Layout.floatingLabelXOffset : Layout.collapsedLabelXOffset,
-              y: isPlaceholderFloating ? Layout.floatingLabelYOffset : Layout.collapsedLabelYOffset)
+              y: isPlaceholderFloating ? Layout.floatingLabelYOffset : (fitsContent ? 0 : Layout.collapsedLabelYOffset))
+      .frame(maxHeight: fitsContent && !isPlaceholderFloating ? .infinity : nil, alignment: .center)
   }
 
   @ViewBuilder
