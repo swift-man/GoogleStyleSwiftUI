@@ -73,16 +73,19 @@ public struct GSDatePicker: View {
     VStack {
       GSDateFieldLayout(floating: floating, accessibilitySize: dynamicTypeSize.isAccessibilitySize) {
         dateField(pending: pending, color: color)
+        background
+          .allowsHitTesting(false)
+          .accessibilityHidden(true)
         Text(placeholder)
           .font(.body)
           .foregroundStyle(floating ? color : GSColorStyle.normal.color)
           .multilineTextAlignment(.leading)
           .fixedSize(horizontal: false, vertical: true)
           .padding(.horizontal, GSFloatingLabelMetrics.floatingLeadingPadding)
-          .background(floating ? background : .clear)
           .allowsHitTesting(false)
           .accessibilityHidden(true)
       }
+      .frame(maxWidth: .infinity)
 
       if !errorMessage.isEmpty {
         GSErrorMessage(errorMessage: errorMessage)
@@ -122,6 +125,7 @@ public struct GSDatePicker: View {
               if isChoosing {
                 Text(pending.wrappedValue, style: .date)
                   .padding(.horizontal, GSInputContainerMetrics.horizontalPadding)
+                  .padding(.vertical, 12)
               }
             }
             .frame(maxWidth: .infinity, minHeight: 55, maxHeight: .infinity,

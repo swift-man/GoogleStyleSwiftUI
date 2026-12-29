@@ -10,7 +10,8 @@ struct GSTextViewHeightLayout: Layout {
     guard let field = subviews.first else { return .zero }
     let ideal = field.sizeThatFits(.init(width: proposal.width, height: nil))
     let minimum = field.sizeThatFits(.init(width: proposal.width, height: 0))
-    return CGSize(width: ideal.width, height: max(minimum.height, min(limit, ideal.height)))
+    let available = min(limit, proposal.height ?? .infinity)
+    return CGSize(width: ideal.width, height: max(minimum.height, min(available, ideal.height)))
   }
 
   func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
