@@ -8,6 +8,10 @@ struct GSInputLayoutBoundaryTests {
   func collapsedLabelReservesPaddingOnBothSides() throws {
     let image = try dateField(floating: false, labelHeight: 40)
     #expect(image.height == 64)
+    try expectWhitePixel(in: image, x: 20, y: 11, white: true)
+    try expectWhitePixel(in: image, x: 20, y: 12, white: false)
+    try expectWhitePixel(in: image, x: 20, y: 51, white: false)
+    try expectWhitePixel(in: image, x: 20, y: 52, white: true)
   }
 
   @Test
@@ -29,6 +33,13 @@ struct GSInputLayoutBoundaryTests {
   }
 
   @Test
+  func accessibilitySizeSeparatesEvenAShortLabel() throws {
+    let image = try dateField(labelHeight: 20, accessibilitySize: true)
+    #expect(image.height == 20 + 4 + 40)
+    try expectWhitePixel(in: image, x: 20, y: 25, white: false)
+  }
+
+  @Test
   func narrowStackSeparatesAnOtherwiseShortLabel() throws {
     // The sibling takes 40 points, leaving only 80 for the label and its insets.
     let image = try dateField(labelHeight: 20, stackWidth: 120)
@@ -39,13 +50,13 @@ struct GSInputLayoutBoundaryTests {
   }
 
   private func dateField(floating: Bool = true, labelHeight: CGFloat,
-                         stackWidth: CGFloat = 200) throws -> CGImage {
+                         stackWidth: CGFloat = 200, accessibilitySize: Bool = false) throws -> CGImage {
     let content = HStack(spacing: 0) {
-      GSDateFieldLayout(floating: floating, accessibilitySize: false) {
-        Color.white.frame(height: 40)
+      GSDateFieldLayout(floating: floating, accessibilitySize: accessibilitySize) {
+        Color.white.frame(minHeight: 40)
           .overlay(alignment: .top) { Color.black.frame(height: 3) }
         Color.white
-        Color.clear.frame(idealWidth: 80).frame(height: labelHeight)
+        (floating ? Color.clear : Color.black).frame(idealWidth: 80).frame(height: labelHeight)
       }
       .frame(maxWidth: .infinity)
       Color.white.frame(width: 40, height: 10)
@@ -54,32 +65,50 @@ struct GSInputLayoutBoundaryTests {
     .environment(\.layoutDirection, .leftToRight)
     let renderer = ImageRenderer(content: content)
     renderer.proposedSize = ProposedViewSize(width: stackWidth, height: nil)
-    return try #require(renderer.cgImage)
+
+    // Draw at one pixel per point into a CPU bitmap on runners without Metal.
+    var result: CGImage?
+    renderer.render { size, draw in
+      guard let context = CGContext(data: nil, width: Int(size.width.rounded(.up)),
+                                    height: Int(size.height.rounded(.up)), bitsPerComponent: 8,
+                                    bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return }
+      draw(context)
+      result = context.makeImage()
+    }
+    return try #require(result)
   }
 
-  private func expectWhitePixel(in image: CGImage, x: Int, y: Int, white: Bool) throws {
-    let pixel = try #require(image.cropping(to: CGRect(x: CGFloat(x), y: CGFloat(y), width: 1, height: 1)))
+  private func expectWhitePixel(in image: CGImage, x: Int, y: Int, white: Bool,
+                                sourceLocation: SourceLocation = #_sourceLocation) throws {
+    let rect = CGRect(x: CGFloat(x), y: CGFloat(y), width: 1, height: 1)
+    let pixel = try #require(image.cropping(to: rect), sourceLocation: sourceLocation)
     let context = try #require(CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8,
                                          bytesPerRow: 1, space: CGColorSpaceCreateDeviceGray(),
-                                         bitmapInfo: CGImageAlphaInfo.none.rawValue))
+                                         bitmapInfo: CGImageAlphaInfo.none.rawValue),
+                               sourceLocation: sourceLocation)
     context.draw(pixel, in: CGRect(x: 0, y: 0, width: 1, height: 1))
-    let data = try #require(context.data)
+    let data = try #require(context.data, sourceLocation: sourceLocation)
     let brightness = data.load(as: UInt8.self)
-    #expect(white ? brightness > 240 : brightness < 15)
+    #expect(white ? brightness > 240 : brightness < 15,
+            "Pixel (\(x), \(y)) brightness: \(brightness)", sourceLocation: sourceLocation)
   }
 
   #if os(macOS)
-  @Test
-  func textViewRespectsParentHeightWithoutClippingTheMinimum() throws {
+  @Test(arguments: [
+    (nil, 300, 200), (250, 300, 200), (140, 300, 140),
+    (30, 300, 60), (0, 300, 60), (180, 100, 100)
+  ] as [(CGFloat?, CGFloat, CGFloat)])
+  func textViewRespectsParentHeightWithoutClippingTheMinimum(
+    proposal: CGFloat?, ideal: CGFloat, expected: CGFloat
+  ) throws {
     let renderer = ImageRenderer(content: GSTextViewHeightLayout(limit: 200) {
-      Color.black.frame(minHeight: 60, idealHeight: 300)
+      Color.black.frame(minHeight: 60, idealHeight: ideal)
     })
-    let cases: [(CGFloat?, Int)] = [(nil, 200), (140, 140), (30, 60), (0, 60)]
-    for (proposal, expected) in cases {
-      renderer.proposedSize = ProposedViewSize(width: 180, height: proposal)
-      let image = try #require(renderer.cgImage)
-      #expect(image.height == expected)
-    }
+    renderer.proposedSize = ProposedViewSize(width: 180, height: proposal)
+    var measuredHeight: CGFloat?
+    renderer.render { size, _ in measuredHeight = size.height }
+    #expect(measuredHeight == expected)
   }
   #endif
 }
