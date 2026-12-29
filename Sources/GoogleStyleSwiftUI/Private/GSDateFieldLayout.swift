@@ -6,6 +6,8 @@ struct GSDateFieldLayout: Layout {
   let accessibilitySize: Bool
 
   private let inset = GSFloatingLabelMetrics.floatingHorizontalOffset
+  private let collapsedLabelVerticalPadding: CGFloat = 12
+  private let maxOverlappingLabelHeight: CGFloat = 24
 
   func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
     let width = proposal.width.flatMap { $0.isFinite ? $0 : nil }
@@ -42,10 +44,11 @@ struct GSDateFieldLayout: Layout {
     let label = subviews[2].sizeThatFits(ProposedViewSize(width: available, height: nil))
     let field = subviews[0].sizeThatFits(ProposedViewSize(width: width, height: nil))
     if !floating {
-      return Metrics(fieldHeight: max(field.height, label.height + 24), topInset: 0,
+      return Metrics(fieldHeight: max(field.height, label.height + 2 * collapsedLabelVerticalPadding), topInset: 0,
                      label: label, overlapsBorder: false)
     }
-    let separate = accessibilitySize || label.height > 24 || subviews[2].sizeThatFits(.unspecified).width > available
+    let separate = accessibilitySize || label.height > maxOverlappingLabelHeight
+      || subviews[2].sizeThatFits(.unspecified).width > available
     // Center a floating label on the border while keeping its top inside the layout.
     return Metrics(fieldHeight: field.height, topInset: separate ? label.height + 4 : label.height / 2,
                    label: label, overlapsBorder: !separate)
