@@ -3,6 +3,7 @@ import SwiftUI
 /// A date-only picker with a floating label and optional validation message.
 public struct GSDatePicker: View {
   @Binding private var selection: Date?
+  @Environment(\.dynamicTypeSize) private var dynamicTypeSize
   @State private var draft: Date?
   @State private var isChoosing = false
   @Binding private var errorMessage: String
@@ -70,6 +71,34 @@ public struct GSDatePicker: View {
     }, set: { draft = $0 })
 
     VStack {
+      GSDateFieldLayout(floating: floating, accessibilitySize: dynamicTypeSize.isAccessibilitySize) {
+        dateField(pending: pending, color: color)
+        Text(placeholder)
+          .font(.body)
+          .foregroundStyle(floating ? color : GSColorStyle.normal.color)
+          .multilineTextAlignment(.leading)
+          .fixedSize(horizontal: false, vertical: true)
+          .padding(.horizontal, GSFloatingLabelMetrics.floatingLeadingPadding)
+          .background(floating ? background : .clear)
+          .allowsHitTesting(false)
+          .accessibilityHidden(true)
+      }
+
+      if !errorMessage.isEmpty {
+        GSErrorMessage(errorMessage: errorMessage)
+      } else if !description.isEmpty {
+        GSText(description: description)
+      }
+    }
+    .onChange(of: selection != nil) { _ in
+      isChoosing = false
+      isFocused = false
+      draft = nil
+    }
+    .modifier(GSInputContainerModifier(background: containerBackground))
+  }
+
+  private func dateField(pending: Binding<Date>, color: Color) -> some View {
       Group {
         if let current = selection {
           let date = Binding<Date>(get: { selection ?? current }, set: { selection = $0 })
@@ -95,7 +124,7 @@ public struct GSDatePicker: View {
                   .padding(.horizontal, GSInputContainerMetrics.horizontalPadding)
               }
             }
-            .frame(maxWidth: .infinity, minHeight: 55,
+            .frame(maxWidth: .infinity, minHeight: 55, maxHeight: .infinity,
                    alignment: Alignment(horizontal: alignment, vertical: .center))
             .contentShape(Rectangle())
           }
@@ -146,29 +175,5 @@ public struct GSDatePicker: View {
         GSRoundedBorder(color: .constant(color))
           .allowsHitTesting(false)
       }
-      .overlay(alignment: floating ? .top : .center) {
-        GSPlaceholder(placeholder: placeholder,
-                      offsetY: .constant(floating ? .top : .center),
-                      foregroundColor: .constant(color),
-                      background: background,
-                      floatingYOffset: 0,
-                      collapsedFont: .body)
-          .alignmentGuide(.top) { $0[VerticalAlignment.center] }
-          .allowsHitTesting(false)
-          .accessibilityHidden(true)
-      }
-
-      if !errorMessage.isEmpty {
-        GSErrorMessage(errorMessage: errorMessage)
-      } else if !description.isEmpty {
-        GSText(description: description)
-      }
-    }
-    .onChange(of: selection != nil) { _ in
-      isChoosing = false
-      isFocused = false
-      draft = nil
-    }
-    .modifier(GSInputContainerModifier(background: containerBackground))
   }
 }
