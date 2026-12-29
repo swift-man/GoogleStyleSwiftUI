@@ -148,6 +148,26 @@ public struct GSTextView: View {
 
 #if os(macOS)
   private var fittedEditor: some View {
+    VStack(alignment: .leading, spacing: 0) {
+      if !dynamicTypeSize.isAccessibilitySize && isPlaceholderFloating {
+        // Keep the last line on the border. Only the excess over the
+        // single-line overlap adds height above the editor.
+        let overlap = Layout.floatingLabelTopInset - Layout.floatingLabelYOffset
+        placeholderView
+          .fixedSize(horizontal: false, vertical: true)
+          .frame(minHeight: overlap, alignment: .bottom)
+          .padding(.leading, Layout.floatingLabelXOffset)
+          .padding(.bottom, -overlap)
+          .offset(y: Layout.floatingLabelTopInset + Layout.floatingLabelYOffset)
+          .zIndex(1)
+          .allowsHitTesting(false)
+          .accessibilityHidden(true)
+      }
+      fittedInput
+    }
+  }
+
+  private var fittedInput: some View {
     let accessible = dynamicTypeSize.isAccessibilitySize
     let inset = accessible ? Layout.editorVerticalInset : Layout.floatingTextTopPadding + Layout.platformTextTopInset
     let label = accessible ? 0 : Layout.floatingLabelTopInset
@@ -218,7 +238,7 @@ public struct GSTextView: View {
       GSRoundedBorder(color: $color)
         .allowsHitTesting(false)
 
-      if !dynamicTypeSize.isAccessibilitySize {
+      if !dynamicTypeSize.isAccessibilitySize && !(fitsContent && isPlaceholderFloating) {
         placeholderView
           .allowsHitTesting(false)
           .accessibilityHidden(true)
@@ -263,8 +283,8 @@ public struct GSTextView: View {
       .foregroundColor(isPlaceholderFloating ? color : GSColorStyle.normal.color)
       .padding(.leading, collapsed ? Layout.collapsedLabelXOffset : 0)
       .padding(.vertical, collapsed ? Layout.collapsedLabelYOffset : 0)
-      .offset(x: isPlaceholderFloating ? Layout.floatingLabelXOffset : (collapsed ? 0 : Layout.collapsedLabelXOffset),
-              y: isPlaceholderFloating ? Layout.floatingLabelYOffset : (collapsed ? 0 : Layout.collapsedLabelYOffset))
+      .offset(x: fitsContent ? 0 : (isPlaceholderFloating ? Layout.floatingLabelXOffset : Layout.collapsedLabelXOffset),
+              y: fitsContent ? 0 : (isPlaceholderFloating ? Layout.floatingLabelYOffset : Layout.collapsedLabelYOffset))
       .frame(maxHeight: collapsed ? .infinity : nil, alignment: .center)
   }
 

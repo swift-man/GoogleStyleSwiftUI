@@ -96,6 +96,35 @@ final class GSTextViewMacLayoutTests: XCTestCase {
     XCTAssertEqual(height(120), 120, accuracy: 1)
   }
 
+  func testMultilineLabelClearsFirstLineAfterFocus() async throws {
+    let label = "First\nSecond\nThird\nFourth\nFifth\nSixth"
+    let host = NSHostingView(rootView: FittedEditor(text: "", message: "", limit: 250,
+                                                   label: label, hint: "Hint")
+      .font(.system(size: 16)).frame(width: 236).fixedSize(horizontal: false, vertical: true))
+    let collapsed = NSHostingView(rootView: Text(label).font(.title3).fixedSize()).fittingSize.height
+    let floating = NSHostingView(rootView: Text(label).font(.body).fixedSize()).fittingSize.height
+    let padding = GSInputContainerMetrics.verticalPadding
+    XCTAssertGreaterThanOrEqual(host.fittingSize.height, collapsed + 2 * padding)
+    let window = NSWindow(contentRect: NSRect(origin: .zero, size: host.fittingSize),
+                          styleMask: [.titled], backing: .buffered, defer: false)
+    window.contentView = host
+    window.makeKeyAndOrderFront(nil)
+    defer { window.orderOut(nil) }
+    let ready = NSPredicate { _, _ in
+      host.layoutSubtreeIfNeeded()
+      return self.findTextView(in: host).map { window.firstResponder === $0 } ?? false
+    }
+    await fulfillment(of: [XCTNSPredicateExpectation(predicate: ready, object: nil)], timeout: 5)
+    window.setContentSize(host.fittingSize)
+    host.layoutSubtreeIfNeeded()
+    let view = try XCTUnwrap(findTextView(in: host))
+    let rect = host.convert(view.bounds, from: view)
+    let top = host.isFlipped ? rect.minY : host.bounds.height - rect.maxY
+    XCTAssertGreaterThanOrEqual(top, padding + floating)
+    XCTAssertGreaterThanOrEqual(host.fittingSize.height, 2 * padding + floating + 20)
+    XCTAssertLessThanOrEqual(host.fittingSize.height, 250)
+  }
+
   func testWrappedKoreanTextFitsThenScrollsAtLimit() throws {
     for repeats in [3, 40] {
       let text = String(repeating: "여러 줄로 입력한 문장입니다. ", count: repeats)
