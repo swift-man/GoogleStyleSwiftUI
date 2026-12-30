@@ -19,6 +19,7 @@ struct GSText: View {
       Text(description)
         .foregroundColor(GSColorStyle.normal.color)
         .font(.system(size: 14, weight: .regular))
+        .fixedSize(horizontal: false, vertical: true)
         .padding(EdgeInsets(top: 0,
                             leading: 15,
                             bottom: 0,

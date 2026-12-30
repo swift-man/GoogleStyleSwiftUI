@@ -29,6 +29,7 @@ struct GSErrorMessage: View {
       Text(errorMessage)
         .foregroundColor(errorForegroundColor)
         .font(.system(size: 16, weight: .bold))
+        .fixedSize(horizontal: false, vertical: true)
       Spacer()
     }
     .modifier(GSBottomTextModifier())

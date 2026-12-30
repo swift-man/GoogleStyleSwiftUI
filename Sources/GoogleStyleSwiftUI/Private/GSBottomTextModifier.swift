@@ -10,7 +10,7 @@ import SwiftUI
 struct GSBottomTextModifier: ViewModifier {
   func body(content: Content) -> some View {
     content
-      .frame(height: 18)
+      .frame(minHeight: 18)
       .padding(EdgeInsets(top: 4,
                           leading: 0,
                           bottom: 18,

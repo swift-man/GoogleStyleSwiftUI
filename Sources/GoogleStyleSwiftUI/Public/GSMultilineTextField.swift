@@ -87,11 +87,15 @@ public struct GSMultilineTextField: View {
                               bottom: Layout.textBottomPadding,
                               trailing: Layout.horizontalTextPadding))
           .background(background)
+          .accessibilityLabel(Text(placeholder))
+          .accessibilityHint(Text(editingPlaceholder))
 
         placeholderView
           .allowsHitTesting(false)
+          .accessibilityHidden(true)
         editingPlaceholderView
           .allowsHitTesting(false)
+          .accessibilityHidden(true)
       }
       .padding(.top, isPlaceholderFloating ? 8 : 0)
       .frame(minHeight: Layout.minimumHeight)

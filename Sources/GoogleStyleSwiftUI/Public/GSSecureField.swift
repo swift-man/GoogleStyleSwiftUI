@@ -12,6 +12,8 @@ public struct GSSecureField: View {
     static let minimumHeight: CGFloat = 55
   }
   
+  @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
   private var isFocused: FocusState<Bool>.Binding
   
   @Binding
@@ -60,13 +62,26 @@ public struct GSSecureField: View {
 
   public var body: some View {
     VStack {
+      // 큰 글씨에서는 테두리에 걸친 라벨이 입력 글자를 가리므로 입력창 위에 따로 둡니다.
+      if dynamicTypeSize.isAccessibilitySize {
+        Text(placeholder)
+          .font(.caption)
+          .foregroundColor(offsetY == .top ? color : GSColorStyle.normal.color)
+          .fixedSize(horizontal: false, vertical: true)
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .accessibilityHidden(true)
+      }
+
       ZStack {
         GSRoundedBorder(color: $color)
-        GSPlaceholder(placeholder: placeholder,
-                      offsetY: $offsetY,
-                      foregroundColor: $color,
-                      background: background,
-                      floatingYOffset: GSFloatingLabelMetrics.centeredYOffset(containerHeight: Layout.minimumHeight))
+        if !dynamicTypeSize.isAccessibilitySize {
+          GSPlaceholder(placeholder: placeholder,
+                        offsetY: $offsetY,
+                        foregroundColor: $color,
+                        background: background,
+                        floatingYOffset: GSFloatingLabelMetrics.centeredYOffset(containerHeight: Layout.minimumHeight))
+          .accessibilityHidden(true)
+        }
         GSLimitedLengthSecureField(text: $text,
                                    limit: limit)
         .modifier(GSTextFieldModifier(isFocused: isFocused,
@@ -74,11 +89,15 @@ public struct GSSecureField: View {
                                       errorMessage: $errorMessage,
                                       color: $color,
                                       offsetY: $offsetY))
+        .accessibilityLabel(Text(placeholder))
+        .accessibilityHint(Text(editingPlaceholder))
         GSEditingPlaceholder(text: $text,
                              editingPlaceholder: editingPlaceholder,
                              offsetY: $offsetY)
+        .accessibilityHidden(true)
       }
-      .frame(height: Layout.minimumHeight)
+      .frame(minHeight: Layout.minimumHeight)
+      .fixedSize(horizontal: false, vertical: true)
       
       if !errorMessage.isEmpty {
         GSErrorMessage(errorMessage: errorMessage)
