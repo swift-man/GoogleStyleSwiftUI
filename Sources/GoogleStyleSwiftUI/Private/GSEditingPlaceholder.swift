@@ -27,12 +27,12 @@ struct GSEditingPlaceholder: View {
 
   var body: some View {
     if !editingPlaceholder.isEmpty && text.isEmpty && offsetY == .top {
-      HStack {
-        Text(editingPlaceholder)
-          .offset(x: 17)
-          .foregroundColor(GSColorStyle.normal.color)
-        Spacer()
-      }
+      // offset 은 줄바꿈 너비에 들어가지 않으므로, 긴 힌트가 테두리를 넘지 않도록 여백을 씁니다.
+      Text(editingPlaceholder)
+        .foregroundColor(GSColorStyle.normal.color)
+        .padding(.leading, 17)
+        .padding(.trailing, 15)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
   }
 }

@@ -32,6 +32,22 @@ struct GSTextFieldLayoutTests {
     #expect(long > short + 10)
   }
 
+  /// 힌트의 왼쪽 여백 17과 오른쪽 여백 15를 뺀 너비에서 줄을 바꿔야 테두리를 넘지 않습니다.
+  @Test
+  func editingPlaceholderWrapsInsideTheBorder() {
+    func width(_ text: String) -> CGFloat {
+      UIHostingController(rootView: Text(verbatim: text).environment(\.dynamicTypeSize, .large))
+        .sizeThatFits(in: CGSize(width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude)).width
+    }
+    var hint = "1"
+    while width(hint) <= 320 - 17 - 15 { hint += "1" }
+    let line = fittingHeight(Text(verbatim: "1"), size: .large)
+    let height = fittingHeight(
+      GSEditingPlaceholder(text: .constant(""), editingPlaceholder: hint, offsetY: .constant(.top)),
+      size: .large)
+    #expect(height > line * 1.5)
+  }
+
   /// 호출자가 큰 글꼴을 쓰면 입력창이 높아집니다. 라벨은 그때도 위쪽 테두리에 걸쳐야 합니다.
   @Test(arguments: [CGFloat(17), 60])
   func floatingLabelStaysOnTheTopBorder(fontSize: CGFloat) throws {
