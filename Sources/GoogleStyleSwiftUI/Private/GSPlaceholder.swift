@@ -15,7 +15,6 @@ struct GSPlaceholder: View {
   private let placeholder: String
   
   private let background: Color
-  private let floatingYOffset: CGFloat
   
   @Binding
   private var foregroundColor: Color
@@ -26,13 +25,11 @@ struct GSPlaceholder: View {
   init(placeholder: String,
        offsetY: Binding<OffsetY>,
        foregroundColor: Binding<Color>,
-       background: Color,
-       floatingYOffset: CGFloat) {
+       background: Color) {
     self._offsetY = offsetY
     self._foregroundColor = foregroundColor
     self.placeholder = placeholder
     self.background = background
-    self.floatingYOffset = floatingYOffset
   }
   
   var body: some View {
@@ -46,11 +43,13 @@ struct GSPlaceholder: View {
           .background(background)
           .font(offsetY == .top ? Font.body : Font.title3)
           .foregroundColor(offsetY == .top ? foregroundColor : GSColorStyle.normal.color)
-          .offset(x: offsetY == .top ? GSFloatingLabelMetrics.floatingHorizontalOffset : 15,
-                  y: offsetY == .top ? floatingYOffset : 0)
+          .offset(x: offsetY == .top ? GSFloatingLabelMetrics.floatingHorizontalOffset : 15)
 
         Spacer()
       }
+      // 입력창이 글꼴에 맞춰 높아져도 라벨의 가운데가 위쪽 테두리에 걸치도록 합니다.
+      .alignmentGuide(.top) { $0[VerticalAlignment.center] }
+      .frame(maxHeight: .infinity, alignment: offsetY == .top ? .top : .center)
   }
 }
 
@@ -65,7 +64,7 @@ struct GoogleStylePlaceholder_Previews: PreviewProvider {
     GSPlaceholder(placeholder: "placeholder",
                            offsetY: $offsetY,
                            foregroundColor: $color,
-                           background: .white,
-                           floatingYOffset: GSFloatingLabelMetrics.centeredYOffset(containerHeight: 55))
+                           background: .white)
+      .frame(height: 55)
   }
 }
