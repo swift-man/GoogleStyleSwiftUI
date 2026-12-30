@@ -10,8 +10,12 @@ struct GSTextFieldLayoutTests {
   func fieldHasRoomForOneLine(size: DynamicTypeSize, isSecure: Bool) throws {
     let height = fittingHeight(FieldHost(isSecure: isSecure), size: size)
     let line = fittingHeight(Text(verbatim: "가Ag"), size: size)
+    // 접근성 크기에서는 라벨이 입력창 위에 따로 놓이므로, 그 높이를 빼고 비교합니다.
+    let label = size.isAccessibilitySize
+      ? fittingHeight(Text(verbatim: "닉네임").font(.caption), size: size)
+      : 0
     // 입력 글자의 위아래 여백은 10씩입니다.
-    #expect(height + 1 >= line + 20)
+    #expect(height - label + 1 >= line + 20)
   }
 
   @Test(arguments: [false, true])
@@ -36,6 +40,7 @@ struct GSTextFieldLayoutTests {
     let rows = try redRows(
       FieldHost(isSecure: true, background: Color(red: 1, green: 0, blue: 0))
         .font(.system(size: fontSize))
+        .environment(\.dynamicTypeSize, .large)
         .padding(inset)
         .background(Color.white))
     let label = try #require(rows)
@@ -59,10 +64,13 @@ struct GSTextFieldLayoutTests {
       window.layer.render(in: context.cgContext)
     }
     var pixels = [UInt8](repeating: 0, count: width * height * 4)
-    let context = try #require(CGContext(
-      data: &pixels, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
-      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
-    context.draw(try #require(image.cgImage), in: CGRect(origin: .zero, size: size))
+    let cgImage = try #require(image.cgImage)
+    try pixels.withUnsafeMutableBytes { buffer in
+      let context = try #require(CGContext(
+        data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+        space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+      context.draw(cgImage, in: CGRect(origin: .zero, size: size))
+    }
     let rows = (0..<height).filter { row in
       (0..<width).contains { column in
         let index = (row * width + column) * 4
