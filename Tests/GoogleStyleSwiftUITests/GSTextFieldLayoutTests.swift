@@ -28,6 +28,51 @@ struct GSTextFieldLayoutTests {
     #expect(long > short + 10)
   }
 
+  /// 호출자가 큰 글꼴을 쓰면 입력창이 높아집니다. 라벨은 그때도 위쪽 테두리에 걸쳐야 합니다.
+  @Test(arguments: [CGFloat(17), 60])
+  func floatingLabelStaysOnTheTopBorder(fontSize: CGFloat) throws {
+    let inset: CGFloat = 120
+    // GSSecureField 는 배경색을 라벨 뒤에만 칠하므로 라벨의 위치를 색으로 찾을 수 있습니다.
+    let rows = try redRows(
+      FieldHost(isSecure: true, background: Color(red: 1, green: 0, blue: 0))
+        .font(.system(size: fontSize))
+        .padding(inset)
+        .background(Color.white))
+    let label = try #require(rows)
+    #expect(abs((label.lowerBound + label.upperBound) / 2 - inset) < 2)
+  }
+
+  private func redRows(_ view: some View) throws -> ClosedRange<CGFloat>? {
+    let size = CGSize(width: 320, height: 400)
+    let controller = UIHostingController(
+      rootView: view.frame(width: size.width, height: size.height, alignment: .top).ignoresSafeArea())
+    let window = UIWindow(frame: CGRect(origin: .zero, size: size))
+    window.rootViewController = controller
+    window.isHidden = false
+    defer { window.isHidden = true }
+    window.layoutIfNeeded()
+
+    let width = Int(size.width), height = Int(size.height)
+    let format = UIGraphicsImageRendererFormat()
+    format.scale = 1
+    let image = UIGraphicsImageRenderer(size: size, format: format).image { context in
+      window.layer.render(in: context.cgContext)
+    }
+    var pixels = [UInt8](repeating: 0, count: width * height * 4)
+    let context = try #require(CGContext(
+      data: &pixels, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+    context.draw(try #require(image.cgImage), in: CGRect(origin: .zero, size: size))
+    let rows = (0..<height).filter { row in
+      (0..<width).contains { column in
+        let index = (row * width + column) * 4
+        return pixels[index] > 200 && pixels[index + 1] < 60 && pixels[index + 2] < 60
+      }
+    }
+    guard let first = rows.first, let last = rows.last else { return nil }
+    return CGFloat(first)...CGFloat(last + 1)
+  }
+
   private func fittingHeight(_ view: some View, size: DynamicTypeSize) -> CGFloat {
     UIHostingController(rootView: view.environment(\.dynamicTypeSize, size))
       .sizeThatFits(in: CGSize(width: 320, height: CGFloat.greatestFiniteMagnitude)).height
@@ -37,12 +82,13 @@ struct GSTextFieldLayoutTests {
 private struct FieldHost: View {
   var isSecure = false
   var errorMessage = ""
+  var background = Color.white
   @FocusState private var focused: Bool
 
   var body: some View {
     if isSecure {
       GSSecureField(text: .constant("Hello"), placeholder: "비밀번호",
-                    isFocused: $focused, errorMessage: .constant(errorMessage))
+                    isFocused: $focused, errorMessage: .constant(errorMessage), background: background)
     } else {
       GSTextField(text: .constant("Hello"), placeholder: "닉네임",
                   isFocused: $focused, errorMessage: .constant(errorMessage))

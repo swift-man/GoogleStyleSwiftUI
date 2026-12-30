@@ -78,8 +78,7 @@ public struct GSSecureField: View {
           GSPlaceholder(placeholder: placeholder,
                         offsetY: $offsetY,
                         foregroundColor: $color,
-                        background: background,
-                        floatingYOffset: GSFloatingLabelMetrics.centeredYOffset(containerHeight: Layout.minimumHeight))
+                        background: background)
           .accessibilityHidden(true)
         }
         GSLimitedLengthSecureField(text: $text,
